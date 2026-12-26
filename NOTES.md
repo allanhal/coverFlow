@@ -21,9 +21,12 @@ browsing albums from http://my-wish-disc.vercel.app/
 
 ## Status
 - [x] Extract albums
-- [ ] Build Cover Flow (pending)
-- [ ] Verify: JS syntax, serve locally, smoke-test data load
+- [x] Build Cover Flow (index.html / styles.css / app.js / albums.js at repo root)
+- [x] Verify: JS syntax OK, served locally (all assets 200), all 11 Discogs covers return 200
+- [x] Repo created: https://github.com/allanhal/coverFlow, main pushed
+- [x] GitHub Pages: user chose public (private + free plan returns 422). Repo made
+      public, Pages enabled on main:/, build status "built".
+      Live: https://allanhal.github.io/coverFlow/ (all assets verified 200)
 
 ## Next
-Verify in a browser (no headless browser available in this env) — check angle sign,
-reflection slice, and snap feel.
+Verify in a browser — check angle sign, reflection slice, and snap feel.
