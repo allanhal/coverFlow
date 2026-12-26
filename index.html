@@ -8,63 +8,12 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <div>
-        <h1>Cover Flow</h1>
-        <p>Wish Disc &middot; minha lista de vinis e CDs</p>
-      </div>
-    </div>
-    <div class="filters" role="group" aria-label="Filter by format">
-      <button type="button" data-filter="all" class="active">All</button>
-      <button type="button" data-filter="Vinyl">Vinyl</button>
-      <button type="button" data-filter="CD">CD</button>
-    </div>
-  </header>
-
   <main class="stage-wrap">
     <div class="spotlight" aria-hidden="true"></div>
-    <div class="stage" id="stage" aria-label="Album cover flow. Drag, scroll, or use arrow keys.">
+    <div class="stage" id="stage" aria-label="Album cover flow. Drag or scroll to browse.">
       <!-- cards injected by app.js -->
     </div>
-    <p class="rotate-hint" aria-hidden="true">Rotate your device for the full landscape experience</p>
   </main>
-
-  <section class="now" aria-live="polite">
-    <div class="now-meta">
-      <p class="now-artist" id="nowArtist">—</p>
-      <p class="now-title" id="nowTitle">—</p>
-      <p class="now-sub"><span id="nowFormat" class="badge">—</span> <span id="nowStyles"></span></p>
-    </div>
-    <div class="now-side">
-      <p class="counter" id="counter">1 / 11</p>
-      <button type="button" class="details-btn" id="detailsBtn">Details</button>
-    </div>
-  </section>
-
-  <footer class="controls">
-    <button type="button" class="nav-btn" id="prevBtn" aria-label="Previous album">&#8249;</button>
-    <button type="button" class="nav-btn" id="nextBtn" aria-label="Next album">&#8250;</button>
-    <div class="progress" id="progress" role="slider" aria-label="Album position"
-         aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" tabindex="0">
-      <div class="progress-fill" id="progressFill"></div>
-      <div class="progress-knob" id="progressKnob"></div>
-    </div>
-    <p class="hint">&larr; &rarr; &nbsp; scroll &nbsp; drag &nbsp; click a cover</p>
-  </footer>
-
-  <aside class="detail" id="detail" aria-hidden="true" aria-label="Album details">
-    <button type="button" class="detail-close" id="detailClose" aria-label="Close details">&times;</button>
-    <img class="detail-cover" id="detailCover" alt="">
-    <h2 id="detailArtist"></h2>
-    <p class="detail-title" id="detailTitle"></p>
-    <div class="chips" id="detailStyles"></div>
-    <dl class="detail-facts" id="detailFacts"></dl>
-    <a class="discogs-link" id="detailLink" target="_blank" rel="noopener noreferrer">View on Discogs &#8599;</a>
-  </aside>
-  <div class="scrim" id="scrim" hidden></div>
-
   <script src="albums.js"></script>
   <script src="app.js"></script>
 </body>

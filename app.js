@@ -1,30 +1,22 @@
 (() => {
   'use strict';
   const stage = document.getElementById('stage');
-  const $ = (id) => document.getElementById(id);
-  const els = {
-    nowArtist: $('nowArtist'), nowTitle: $('nowTitle'), nowFormat: $('nowFormat'),
-    nowStyles: $('nowStyles'), counter: $('counter'), prev: $('prevBtn'), next: $('nextBtn'),
-    progress: $('progress'), fill: $('progressFill'), knob: $('progressKnob'),
-    detailsBtn: $('detailsBtn'), detail: $('detail'), scrim: $('scrim'),
-    dClose: $('detailClose'), dCover: $('detailCover'), dArtist: $('detailArtist'),
-    dTitle: $('detailTitle'), dStyles: $('detailStyles'), dFacts: $('detailFacts'),
-    dLink: $('detailLink'),
-  };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  let albums = [];          // filtered list currently shown
-  let cards = [];           // DOM nodes parallel to albums
+  const albums = window.ALBUMS || [];
+  let cards = [];
   let pos = 0;              // float position; integer = centred album
   let target = 0;           // snap target (integer)
   let mode = 'idle';        // idle | snap | inertia | drag
   let vel = 0;              // inertia velocity (albums per frame)
   let rafId = null;
 
+  function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
   /* ---------- build ---------- */
-  function build(list) {
+  function build() {
     stage.replaceChildren();
-    cards = list.map((a, i) => {
+    cards = albums.map((a, i) => {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'card';
@@ -41,17 +33,7 @@
     });
     pos = target = 0;
     mode = 'idle';
-    updateInfo();
     render();
-  }
-
-  function applyFilter(name) {
-    albums = (window.ALBUMS || []).filter(
-      (a) => name === 'all' || a.formats.some((f) => f.name === name));
-    document.querySelectorAll('.filters button').forEach((b) =>
-      b.classList.toggle('active', b.dataset.filter === name));
-    closeDetail();
-    build(albums);
   }
 
   /* ---------- geometry / render ---------- */
@@ -84,29 +66,6 @@
       const label = card.querySelector('.label');
       if (label) label.style.opacity = Math.max(0, 1 - ad / 0.5).toFixed(3);
     });
-    // info follows the nearest album (updates while dragging too)
-    const idx = clamp(Math.round(pos), 0, albums.length - 1);
-    if (idx !== render._lastIdx) { render._lastIdx = idx; updateInfo(idx); }
-    if (albums.length > 1) {
-      const pct = (idx / (albums.length - 1)) * 100;
-      els.fill.style.width = pct + '%';
-      els.knob.style.left = pct + '%';
-      els.progress.setAttribute('aria-valuenow', idx);
-      els.progress.setAttribute('aria-valuemax', albums.length - 1);
-    }
-    els.prev.disabled = idx <= 0;
-    els.next.disabled = idx >= albums.length - 1;
-  }
-
-  function updateInfo(idx = clamp(Math.round(pos), 0, albums.length - 1)) {
-    const a = albums[idx];
-    if (!a) return;
-    els.nowArtist.textContent = a.artist;
-    els.nowTitle.textContent = a.title;
-    els.nowFormat.textContent = a.formats.map((f) => f.name).join(' · ') || '—';
-    els.nowStyles.textContent = a.styles.join(' · ');
-    els.counter.textContent = `${idx + 1} / ${albums.length}`;
-    els.detailsBtn.textContent = 'Details';
   }
 
   /* ---------- animation loop ---------- */
@@ -127,21 +86,19 @@
   }
   function kick() { if (!rafId) rafId = requestAnimationFrame(loop); }
 
-  function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
-
   function goTo(i) {
     target = clamp(i, 0, albums.length - 1);
     mode = reduced ? 'idle' : 'snap';
     if (reduced) { pos = target; render(); } else kick();
   }
 
-  /* ---------- drag ---------- */
+  /* ---------- drag / swipe ---------- */
   let drag = null;
   stage.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     stage.setPointerCapture(e.pointerId);
     stage.classList.add('dragging');
-    drag = { x: e.clientX, startPos: pos, lastX: e.clientX, lastT: performance.now(), moved: 0, id: e.pointerId };
+    drag = { x: e.clientX, t0: performance.now(), startPos: pos, lastX: e.clientX, lastT: drag?.lastT ?? performance.now(), moved: 0, id: e.pointerId };
     mode = 'drag';
     if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
   });
@@ -151,7 +108,7 @@
     drag.moved = Math.max(drag.moved, Math.abs(dx));
     const now = performance.now();
     const dt = Math.max(1, now - drag.lastT);
-    vel = ((e.clientX - drag.lastX) / dt) * (1000 / 60) / spacing(); // albums/frame, signed by px
+    vel = ((e.clientX - drag.lastX) / dt) * (1000 / 60) / spacing(); // albums/frame
     drag.lastX = e.clientX; drag.lastT = now;
     pos = clamp(drag.startPos - dx / spacing(), -0.4, albums.length - 0.6);
     render();
@@ -159,25 +116,21 @@
   function endDrag(e) {
     if (!drag || e.pointerId !== drag.id) return;
     stage.classList.remove('dragging');
-    const wasClick = drag.moved < 6 && performance.now() - (drag.t0 ?? 0) < 500;
-    const idx = Number(e.target.closest('.card')?.dataset.index);
     const d = drag; drag = null;
-    if (wasClick && Number.isFinite(idx)) {
-      if (idx !== Math.round(pos)) goTo(idx);
-      else toggleDetail(idx);
+    if (d.moved < 6 && performance.now() - d.t0 < 500) {
+      // tap: only navigate — a side cover goes to centre, centre does nothing
+      const idx = Number(e.target.closest('.card')?.dataset.index);
+      if (Number.isFinite(idx) && idx !== Math.round(pos)) goTo(idx);
       return;
     }
-    // inertia: vel is px-derived; dragging left (dx<0) should move pos forward
-    vel = -vel;
+    vel = -vel; // dragging left (dx < 0) moves pos forward
     if (Math.abs(vel) > 0.015) { mode = 'inertia'; kick(); }
     else goTo(Math.round(pos));
   }
   stage.addEventListener('pointerup', endDrag);
   stage.addEventListener('pointercancel', endDrag);
-  // remember press time for click detection
-  stage.addEventListener('pointerdown', (e) => { if (drag) drag.t0 = performance.now(); }, true);
 
-  /* ---------- wheel / keys / buttons ---------- */
+  /* ---------- wheel / keys ---------- */
   let wheelAcc = 0, wheelTimer = null;
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -194,61 +147,11 @@
     else if (e.key === 'ArrowLeft') goTo(Math.round(pos) - 1);
     else if (e.key === 'Home') goTo(0);
     else if (e.key === 'End') goTo(albums.length - 1);
-    else if (e.key === 'Escape') closeDetail();
   });
-  els.prev.addEventListener('click', () => goTo(Math.round(pos) - 1));
-  els.next.addEventListener('click', () => goTo(Math.round(pos) + 1));
-  els.progress.addEventListener('click', (e) => {
-    const r = els.progress.getBoundingClientRect();
-    goTo(Math.round(((e.clientX - r.left) / r.width) * (albums.length - 1)));
-  });
-  els.progress.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); goTo(Math.round(pos) + 1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(Math.round(pos) - 1); }
-  });
-
-  /* ---------- detail panel ---------- */
-  function openDetail(i) {
-    const a = albums[i]; if (!a) return;
-    els.dCover.src = a.cover; els.dCover.alt = `${a.artist} — ${a.title}`;
-    els.dArtist.textContent = a.artist;
-    els.dTitle.textContent = a.title;
-    els.dStyles.replaceChildren(...a.styles.map((s) => {
-      const c = document.createElement('span'); c.className = 'chip'; c.textContent = s; return c;
-    }));
-    els.dFacts.replaceChildren(...a.formats.flatMap((f) => {
-      const rows = [[f.name, [f.qty, ...f.descriptions].filter(Boolean).join(' ') || '—']];
-      if (f.text) rows.push(['Details', f.text]);
-      return rows.map(([dt, dd]) => {
-        const div = document.createElement('div');
-        const dEl = document.createElement('dt'); dEl.textContent = dt;
-        const ddEl = document.createElement('dd'); ddEl.textContent = dd;
-        div.append(dEl, ddEl); return div;
-      });
-    }));
-    els.dLink.href = a.discogs;
-    els.detail.classList.add('open');
-    els.detail.setAttribute('aria-hidden', 'false');
-    els.scrim.hidden = false;
-    els.detailsBtn.textContent = 'Close';
-  }
-  function closeDetail() {
-    els.detail.classList.remove('open');
-    els.detail.setAttribute('aria-hidden', 'true');
-    els.scrim.hidden = true;
-    els.detailsBtn.textContent = 'Details';
-  }
-  function toggleDetail(i) { els.detail.classList.contains('open') ? closeDetail() : openDetail(i); }
-  els.detailsBtn.addEventListener('click', () => toggleDetail(Math.round(pos)));
-  els.dClose.addEventListener('click', closeDetail);
-  els.scrim.addEventListener('click', closeDetail);
-
-  document.querySelectorAll('.filters button').forEach((b) =>
-    b.addEventListener('click', () => applyFilter(b.dataset.filter)));
 
   // Preload covers (only 11, cheap)
-  (window.ALBUMS || []).forEach((a) => { const im = new Image(); im.src = a.cover; });
+  albums.forEach((a) => { const im = new Image(); im.src = a.cover; });
 
   addEventListener('resize', () => render());
-  applyFilter('all');
+  build();
 })();
