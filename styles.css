@@ -1,5 +1,5 @@
 :root{
-  --cover: clamp(190px, 38dvh, 360px);
+  --cover: clamp(130px, 30dvh, 360px);
   --reflect: calc(var(--cover) * 0.42);
   --bg:#0a0a0d;
   --panel:#16161c;
@@ -10,6 +10,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{
+  overscroll-behavior:none;
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   background:radial-gradient(120% 90% at 50% 18%, #23232e 0%, var(--bg) 55%) fixed, var(--bg);
   color:var(--text);
@@ -23,7 +24,8 @@ body{
 /* ---------- header ---------- */
 .topbar{
   display:flex;align-items:center;justify-content:space-between;gap:16px;
-  padding:14px 28px;border-bottom:1px solid rgba(255,255,255,.07);
+  padding:calc(14px + env(safe-area-inset-top)) calc(28px + env(safe-area-inset-right)) 14px calc(28px + env(safe-area-inset-left));
+  border-bottom:1px solid rgba(255,255,255,.07);
   background:linear-gradient(to bottom, rgba(255,255,255,.05), transparent);
 }
 .brand{display:flex;align-items:center;gap:14px}
@@ -59,7 +61,10 @@ body{
 .stage.dragging .card{transition:none !important}
 
 .card{
-  position:absolute;left:50%;bottom:calc(var(--reflect) + 10px);
+  /* top:50% + JS translateY centres the whole cover+reflection+label
+     block in the stage (both orientations), so nothing is clipped by
+     .stage { overflow:hidden } on short screens */
+  position:absolute;left:50%;top:50%;
   width:var(--cover);height:var(--cover);
   margin-left:calc(var(--cover) / -2);
   transform-origin:50% 100%;
@@ -96,30 +101,41 @@ body{
   filter:brightness(.85) saturate(.9);
 }
 .card .label{
-  position:absolute;left:0;right:0;top:calc(100% + var(--reflect) + 16px);
-  text-align:center;font-size:13px;color:var(--muted);
-  opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;
+  position:absolute;left:0;right:0;top:calc(100% + var(--reflect) + 12px);
+  text-align:center;font-size:13px;color:var(--muted);line-height:1.35;
+  opacity:0;pointer-events:none;white-space:nowrap; /* opacity set by JS from distance */
+  text-shadow:0 1px 6px rgba(0,0,0,.9);
 }
 .card.is-center .label{opacity:1;color:var(--text)}
 .card.is-center .label strong{display:block;font-size:15px;font-weight:600}
+.card.is-center .label .label-artist{font-size:13px;color:var(--muted)}
 .rotate-hint{
   position:absolute;left:50%;bottom:10px;transform:translateX(-50%);
   font-size:12px;color:var(--muted);display:none;white-space:nowrap;
 }
 @media (orientation:portrait) and (max-width:700px){
-  :root{--cover:clamp(150px, 52vw, 300px)}
+  :root{--cover:clamp(150px, 54vw, 320px)}
   .rotate-hint{display:block}
   .brand p{display:none}
   .topbar{padding:12px 16px}
+  .filters button{padding:7px 12px}
+  .now{min-height:0;padding:8px 16px 0}
+  .now-artist{font-size:19px}
+  .now-title{font-size:13.5px}
+  .now-side .counter{margin-bottom:6px}
+  .details-btn{padding:7px 14px}
+  .controls{gap:12px;padding:10px 16px 14px}
+  .nav-btn{width:44px;height:44px}
+  button{touch-action:manipulation}
 }
 
 /* ---------- now playing / info ---------- */
 .now{
   display:flex;align-items:center;justify-content:space-between;gap:20px;
-  padding:10px 28px 4px;min-height:84px;
+  padding:8px 28px 2px;min-height:78px;
 }
 .now-artist{font-size:clamp(20px,3.4dvh,28px);font-weight:700;letter-spacing:.01em}
-.now-title{font-size:clamp(14px,2.4dvh,18px);color:var(--muted);margin-top:2px}
+.now-title{font-size:clamp(14px,2.4dvh,18px);color:#c9c9d2;margin-top:2px}
 .now-sub{margin-top:7px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 .badge{
   background:var(--accent);color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;
@@ -136,7 +152,7 @@ body{
 /* ---------- controls ---------- */
 .controls{
   display:flex;align-items:center;gap:18px;
-  padding:12px 28px 18px;
+  padding:12px calc(28px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(28px + env(safe-area-inset-left));
 }
 .nav-btn{
   width:48px;height:48px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.2);
@@ -198,6 +214,21 @@ body{
   .hint{display:none}
   .now{padding-inline:16px}
   .controls{padding-inline:16px}
+}
+
+/* short landscape phones: shrink everything so the info bar never clips */
+@media (max-height:520px) and (orientation:landscape){
+  :root{--cover:clamp(110px, 32dvh, 240px)}
+  .topbar{padding:8px 20px}
+  .brand h1{font-size:16px}
+  .brand p{display:none}
+  .now{min-height:0;padding:4px 20px 0}
+  .now-artist{font-size:17px}
+  .now-title{font-size:13px}
+  .now-sub{margin-top:4px}
+  .controls{padding:8px 20px calc(10px + env(safe-area-inset-bottom))}
+  .hint{display:none}
+  button{touch-action:manipulation}
 }
 
 @media (prefers-reduced-motion:reduce){

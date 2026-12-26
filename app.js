@@ -63,11 +63,9 @@
 
   function render() {
     const sp = spacing();
-    let centred = -1;
     cards.forEach((card, i) => {
       const d = i - pos;
       const ad = Math.abs(d);
-      if (ad < 0.5 && centred === -1) centred = i;
       const visible = ad <= 5.4;
       card.style.visibility = visible ? '' : 'hidden';
       card.style.pointerEvents = visible ? '' : 'none';
@@ -75,12 +73,16 @@
       const scale = Math.max(0.58, 1 - Math.min(ad, 3) * 0.11);
       const bright = 1 - Math.min(ad, 3) * 0.13;
       const opacity = ad > 4 ? Math.max(0, 1 - (ad - 4) / 1.4) : 1;
+      // translateY centres cover + reflection + label block in the stage
       card.style.transform =
-        `translateX(${(d * sp).toFixed(1)}px) rotateY(${angle.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+        `translateX(${(d * sp).toFixed(1)}px) translateY(calc(-50% - (var(--reflect) + 50px) / 2)) rotateY(${angle.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
       card.style.filter = `brightness(${bright.toFixed(3)})`;
       card.style.opacity = opacity.toFixed(3);
       card.style.zIndex = String(100 - Math.round(ad * 10));
-      card.classList.toggle('is-center', i === Math.round(pos) && ad < 0.5);
+      card.classList.toggle('is-center', ad < 0.5);
+      // label fades in over the last half-step and stays solid when settled
+      const label = card.querySelector('.label');
+      if (label) label.style.opacity = Math.max(0, 1 - ad / 0.5).toFixed(3);
     });
     // info follows the nearest album (updates while dragging too)
     const idx = clamp(Math.round(pos), 0, albums.length - 1);
