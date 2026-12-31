@@ -1,0 +1,8 @@
+#!/bin/sh
+# Run the test suite before every commit; block the commit on failure.
+# Bypass (not recommended): git commit --no-verify
+# Enable once per clone:    git config core.hooksPath .githooks
+npm test || {
+  echo "pre-commit: tests FAILED — commit blocked."
+  exit 1
+}
