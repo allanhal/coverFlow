@@ -14,48 +14,23 @@
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
   /* ---------- build ---------- */
-  function buildCard(a, i) {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'card';
-    card.dataset.index = i;
-    card.setAttribute('aria-label', `${a.artist} — ${a.title}`);
-    // Build with DOM APIs only — no data interpolated into HTML strings, so a
-    // malicious data source can't inject markup (DOM XSS).
-    const face = document.createElement('span');
-    face.className = 'face';
-    const cover = document.createElement('img');
-    cover.src = a.cover;
-    cover.alt = '';
-    cover.draggable = false;
-    cover.loading = i < 3 ? 'eager' : 'lazy';
-    face.appendChild(cover);
-
-    const reflect = document.createElement('span');
-    reflect.className = 'reflect';
-    reflect.setAttribute('aria-hidden', 'true');
-    const reflection = document.createElement('img');
-    reflection.src = a.cover;
-    reflection.alt = '';
-    reflection.draggable = false;
-    reflect.appendChild(reflection);
-
-    const label = document.createElement('span');
-    label.className = 'label';
-    const title = document.createElement('strong');
-    title.textContent = a.title;
-    const artist = document.createElement('span');
-    artist.className = 'label-artist';
-    artist.textContent = a.artist;
-    label.append(title, artist);
-
-    card.append(face, reflect, label);
-    return card;
-  }
-
   function build() {
     stage.replaceChildren();
-    cards = albums.map(buildCard);
+    cards = albums.map((a, i) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'card';
+      card.dataset.index = i;
+      card.setAttribute('aria-label', `${a.artist} — ${a.title}`);
+      card.innerHTML =
+        `<span class="face"><img src="${a.cover}" alt="" draggable="false" loading="${i < 3 ? 'eager' : 'lazy'}"></span>` +
+        `<span class="reflect" aria-hidden="true"><img src="${a.cover}" alt="" draggable="false"></span>` +
+        `<span class="label"><strong></strong><span class="label-artist"></span></span>`;
+      card.querySelector('.label strong').textContent = a.title;
+      card.querySelector('.label-artist').textContent = a.artist;
+      stage.appendChild(card);
+      return card;
+    });
     pos = target = 0;
     mode = 'idle';
     render();

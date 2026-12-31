@@ -28,12 +28,5 @@ browsing albums from http://my-wish-disc.vercel.app/
       public, Pages enabled on main:/, build status "built".
       Live: https://allanhal.github.io/coverFlow/ (all assets verified 200)
 
-## Security
-- [x] Installed `security-audit` skill (Cloudflare, MIT) at `.agents/skills/security-audit/`; reviewed before install (no network/exec in scripts, test fixtures only).
-- [x] Focused review (guidance mode, client-side): no exploitable issues. Hardening applied:
-  1. `app.js` now builds cards with DOM APIs only (`buildCard`, no `innerHTML`) — album data can never inject markup.
-  2. CSP meta added to index.html: `default-src 'self'; script-src 'self'; style-src 'self'; img-src https://i.discogs.com data:; object-src 'none'; base-uri 'self'`.
-  - Verified: node --check OK, no innerHTML remains, all assets 200 locally. CSP enforcement itself needs a browser pass.
-
 ## Next
 Verify in a browser — check angle sign, reflection slice, and snap feel.
