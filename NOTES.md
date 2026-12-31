@@ -28,5 +28,21 @@ browsing albums from http://my-wish-disc.vercel.app/
       public, Pages enabled on main:/, build status "built".
       Live: https://allanhal.github.io/coverFlow/ (all assets verified 200)
 
+## Security
+- [x] `security-audit` skill (Cloudflare, MIT) installed at `.agents/skills/` — gitignored, stays local. Focused review found no exploitable issues (static site, no deps/backend/secrets).
+- [!] First hardening attempt (8f597f1) shipped a blank page: `build()` built cards
+      via `albums.map(buildCard)` but never appended them to the stage. Reverted (1b65321).
+- [x] Test suite added (jsdom + node:test, `npm test`): 13 tests — interface
+      contract (build/geometry/nav/drag/wheel/reduced-motion), CSP lint, and
+      hostile-data injection regression.
+- [x] Security re-applied behind the gates, each verified red→green:
+      - CSP meta — gated by CSP lint (policy must allow every script/style/
+        image/favicon the page loads; jsdom doesn't enforce CSP, so the lint is the gate).
+      - DOM-only card construction (`buildCard`) — gated by injection test.
+      - 13/13 green; local serve check 200s.
+- Note: CSP `default-src 'self'` needs an http(s) origin — open via a local
+  server (`python3 -m http.server`), not file://, or the policy blocks local files.
+
 ## Next
-Verify in a browser — check angle sign, reflection slice, and snap feel.
+Verify in a browser (via local server or live URL) — check angle sign, reflection
+slice, snap feel, and that covers load under the CSP. Then push when happy.
