@@ -1,0 +1,11 @@
+{
+  "name": "coverflow",
+  "private": true,
+  "description": "Cover Flow — Wish Disc. Static site: no runtime dependencies; jsdom is dev-only for tests.",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0"
+  }
+}
