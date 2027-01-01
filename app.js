@@ -49,49 +49,84 @@
     artist.textContent = a.artist;
     label.append(title, artist);
 
-    card.append(face, reflect, label);
+    const dim = document.createElement('span');
+    dim.className = 'dim';
+    card.append(face, reflect, label, dim);
     return card;
   }
 
+  let refs = [];
   function build() {
     stage.replaceChildren();
     cards = albums.map(buildCard);
     stage.append(...cards); // buildCard only constructs; insertion is explicit
+    // One-time element refs: render() must not querySelector per frame.
+    refs = cards.map((card) => ({
+      dim: card.querySelector('.dim'),
+      label: card.querySelector('.label'),
+      last: {},
+    }));
+    measure();
     pos = target = 0;
     mode = 'idle';
     render();
   }
 
   /* ---------- geometry / render ---------- */
-  function coverPx() {
+  // Cover width is read from layout only on build/resize, never per frame:
+  // reading offsetWidth after style writes forces a synchronous layout.
+  let coverWidth = 300;
+  function measure() {
     const card = cards[0];
-    return card ? card.offsetWidth : 300;
+    coverWidth = card ? card.offsetWidth : 300;
   }
-  function spacing() { return coverPx() * 0.6; }
+  function spacing() { return coverWidth * 0.6; }
 
+  // Diffed render: only touch the DOM when a value actually changed, and skip
+  // cards that are fully culled. Distance dimming uses an overlay opacity
+  // (compositor-friendly) instead of mutating `filter` every frame.
   function render() {
     const sp = spacing();
-    cards.forEach((card, i) => {
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      const ref = refs[i];
       const d = i - pos;
       const ad = Math.abs(d);
       const visible = ad <= 5.4;
-      card.style.visibility = visible ? '' : 'hidden';
-      card.style.pointerEvents = visible ? '' : 'none';
+      const vis = visible ? '' : 'hidden';
+      if (ref.last.vis !== vis) {
+        card.style.visibility = vis;
+        card.style.pointerEvents = visible ? '' : 'none';
+        ref.last.vis = vis;
+      }
+      if (!visible) {
+        // cull: clear centred/label state so a later reveal starts clean
+        // (the old code toggled these for every card, hidden or not)
+        if (ref.last.center !== false) { card.classList.remove('is-center'); ref.last.center = false; }
+        if (ref.last.label !== '0.000') { ref.label.style.opacity = '0.000'; ref.last.label = '0.000'; }
+        continue;
+      }
+
       const angle = 68 * Math.min(ad, 1) * (d < 0 ? 1 : -1);
       const scale = Math.max(0.58, 1 - Math.min(ad, 3) * 0.11);
       const bright = 1 - Math.min(ad, 3) * 0.13;
       const opacity = ad > 4 ? Math.max(0, 1 - (ad - 4) / 1.4) : 1;
       // translateY centres cover + reflection + label block in the stage
-      card.style.transform =
+      const transform =
         `translateX(${(d * sp).toFixed(1)}px) translateY(calc(-50% - (var(--reflect) + 50px) / 2)) rotateY(${angle.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-      card.style.filter = `brightness(${bright.toFixed(3)})`;
-      card.style.opacity = opacity.toFixed(3);
-      card.style.zIndex = String(100 - Math.round(ad * 10));
-      card.classList.toggle('is-center', ad < 0.5);
-      // label fades in over the last half-step and stays solid when settled
-      const label = card.querySelector('.label');
-      if (label) label.style.opacity = Math.max(0, 1 - ad / 0.5).toFixed(3);
-    });
+      if (ref.last.transform !== transform) { card.style.transform = transform; ref.last.transform = transform; }
+      // brightness(b) === black overlay at alpha (1-b); opacity composites cheaply
+      const dimOp = (1 - bright).toFixed(3);
+      if (ref.last.dim !== dimOp) { ref.dim.style.opacity = dimOp; ref.last.dim = dimOp; }
+      const op = opacity.toFixed(3);
+      if (ref.last.opacity !== op) { card.style.opacity = op; ref.last.opacity = op; }
+      const z = String(100 - Math.round(ad * 10));
+      if (ref.last.z !== z) { card.style.zIndex = z; ref.last.z = z; }
+      const center = ad < 0.5;
+      if (ref.last.center !== center) { card.classList.toggle('is-center', center); ref.last.center = center; }
+      const labelOp = Math.max(0, 1 - ad / 0.5).toFixed(3);
+      if (ref.last.label !== labelOp) { ref.label.style.opacity = labelOp; ref.last.label = labelOp; }
+    }
   }
 
   /* ---------- animation loop ---------- */
@@ -111,6 +146,14 @@
     rafId = requestAnimationFrame(loop);
   }
   function kick() { if (!rafId) rafId = requestAnimationFrame(loop); }
+
+  // Drag moves can fire faster than the display refresh (120Hz on iPhone).
+  // Coalesce them into one render per frame instead of per event.
+  let dragRaf = null;
+  function scheduleDragRender() {
+    if (dragRaf) return;
+    dragRaf = requestAnimationFrame(() => { dragRaf = null; render(); });
+  }
 
   function goTo(i) {
     target = clamp(i, 0, albums.length - 1);
@@ -137,7 +180,7 @@
     vel = ((e.clientX - drag.lastX) / dt) * (1000 / 60) / spacing(); // albums/frame
     drag.lastX = e.clientX; drag.lastT = now;
     pos = clamp(drag.startPos - dx / spacing(), -0.4, albums.length - 0.6);
-    render();
+    scheduleDragRender();
   });
   function endDrag(e) {
     if (!drag || e.pointerId !== drag.id) return;
@@ -175,9 +218,6 @@
     else if (e.key === 'End') goTo(albums.length - 1);
   });
 
-  // Preload covers (only 11, cheap)
-  albums.forEach((a) => { const im = new Image(); im.src = a.cover; });
-
-  addEventListener('resize', () => render());
+  addEventListener('resize', () => { measure(); render(); });
   build();
 })();

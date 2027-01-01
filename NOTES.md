@@ -43,6 +43,34 @@ browsing albums from http://my-wish-disc.vercel.app/
 - Note: CSP `default-src 'self'` needs an http(s) origin — open via a local
   server (`python3 -m http.server`), not file://, or the policy blocks local files.
 
+## Performance (mobile, iPhone 16 / Chrome)
+- Diagnosed per-frame costs in render(): forced synchronous layout (offsetWidth read
+  after style writes), per-frame `filter: brightness()` on 11 layer-promoted cards
+  (re-rasterises covers on the mobile GPU — the dominant cost), 11 querySelector
+  calls per frame, ~6 unconditional style writes per card per frame, pointermove
+  rendering at touch-event rate (120Hz), and an eager `new Image()` preload of all
+  11 covers defeating `loading="lazy"`.
+- Fixes (behaviour preserved, 13/13 green):
+  - cover width measured once per build/resize (`measure()`), never per frame.
+  - distance dimming switched from per-frame `filter: brightness(b)` to a black
+    overlay at `opacity = 1-b` (mathematically identical, compositor-friendly).
+  - `.dim`/`.label` refs cached at build; render() diffs every value and skips
+    writes that didn't change; culled cards skip all work (but clear is-center/label).
+  - drag renders coalesced to one per frame (`scheduleDragRender`).
+  - eager full preload removed; in-viewport lazy covers still load.
+- Verified: 13/13 green; headless-Chrome screenshot of local server matches the
+  pre-change screenshot pixel-for-pixel in geometry/reflection/label and dimming.
+- Perf regression guards: `test/performance.test.js` (4 tests, total suite 17).
+  Each was verified red→green by re-introducing the hazard it guards:
+  1. diffed render — counted CSS setter writes (identical-value writes are
+     invisible to MutationObserver, so the probe counts attempted writes);
+  2. drag coalescing — 20 pointermoves produce 0 mutations until one frame;
+  3. no per-frame layout reads — harness counts offsetWidth reads
+     (`window.__layoutReads`), only build/resize may read;
+  4. source lint — render() body free of offsetWidth/querySelector/style.filter,
+     and no eager `new Image()` preload.
+
 ## Next
 Verify in a browser (via local server or live URL) — check angle sign, reflection
 slice, snap feel, and that covers load under the CSP. Then push when happy.
+Commit the perf changes (working tree) once approved.

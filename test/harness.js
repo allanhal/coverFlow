@@ -3,6 +3,8 @@
 //
 // Determinism guarantees used by the tests:
 //   - layout: every element reports offsetWidth 300  -> spacing() = 180px
+//     (reads are counted in window.__layoutReads so perf tests can assert
+//     that layout is measured once, never per frame)
 //   - clock:  performance.now() is a manual counter   -> drag velocity is exact
 //   - frames: requestAnimationFrame is a manual queue -> tests step/ssettle
 //
@@ -37,9 +39,10 @@ export function loadPage({ reducedMotion = false, albums } = {}) {
   });
 
   // --- layout: jsdom computes no geometry; fixed cover width keeps math exact ---
+  window.__layoutReads = 0;
   Object.defineProperty(window.HTMLElement.prototype, 'offsetWidth', {
     configurable: true,
-    get() { return 300; },
+    get() { window.__layoutReads += 1; return 300; },
   });
 
   // --- manual clock: velocity/drag math becomes reproducible ---

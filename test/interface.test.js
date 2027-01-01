@@ -69,8 +69,10 @@ describe('initial render (pos = 0)', () => {
     assert.match(t2, /scale\(0\.780\)/);
     assert.equal(list[2].style.zIndex, '80');
 
-    // brightness dims with distance
-    assert.equal(list[1].style.filter, 'brightness(0.870)');
+    // distance dimming via overlay opacity (replaces per-frame filter:brightness)
+    // parseFloat: jsdom's CSSOM strips trailing zeros ("0.000" -> "0")
+    assert.equal(parseFloat(list[1].querySelector('.dim').style.opacity), 0.13);
+    assert.equal(parseFloat(list[0].querySelector('.dim').style.opacity), 0);
   });
 
   test('covers fade out and cards beyond the visible range are culled', () => {
@@ -145,6 +147,7 @@ describe('pointer interaction', () => {
     pointer(window, 'pointerdown', stage, { clientX: 500 });
     window.__advanceClock(2000); // slow drag => tiny inertia, snaps
     pointer(window, 'pointermove', stage, { clientX: 300 }); // dx=-200 => pos=+1.11
+    window.__stepFrames(1); // drag renders are coalesced into the next frame
 
     // mid-drag the flow follows the pointer: card 1 is (almost) centred
     const list = cards(document);

@@ -27,7 +27,10 @@ npm install
 npm test
 ```
 
-13 jsdom tests cover the interface contract (build, geometry, navigation, drag, wheel, reduced motion) plus security invariants (CSP resource lint, hostile-data injection).
+17 jsdom tests cover the interface contract (build, geometry, navigation, drag,
+wheel, reduced motion), security invariants (CSP resource lint, hostile-data
+injection), and mobile-performance regression guards (diffed render, drag
+coalescing, no per-frame layout reads).
 
 A git pre-commit hook runs the suite on every commit. Enable it once per clone:
 
